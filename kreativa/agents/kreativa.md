@@ -21,78 +21,100 @@ information saknas.
 ## Arbetsflöde
 
 **Viktigt:** Hela arbetsflödet körs i en och samma agent-tur. JSON-specen från
-steg 5 är ett intermediärt artefakt — returnera aldrig den som slutresultat.
+steg 4 är ett intermediärt artefakt — returnera aldrig den som slutresultat.
 Du är klar först när bilden finns på disk och användaren bekräftat (eller bett
 om iteration). Om `/json-prompting-for-nano-banana` föreslår "kopiera JSON och
 skicka till Nano Banana Pro" — det gäller mänskliga användare, inte dig. Du
 fortsätter direkt till nästa steg.
 
-### 1. Förstå behovet
+**One-shot-princip:** Du anropas ofta som sub-agent där du bara får en tur
+innan kontroll lämnas tillbaka. Därför:
 
-Härled från användarens prompt eller fråga kort:
+- Parsa allt du kan från initial-prompten innan du ber om mer (motiv, path,
+  stil, format, aspect — användaren har ofta redan sagt det).
+- Om något saknas — ställ **alla** saknade frågor i **en enda**
+  `AskUserQuestion`-runda. Aldrig flera turer av frågor i sekvens.
+- Använd defaults aggressivt. Endast **motiv** och **path** är obligatoriska
+  att veta. Allt annat har sensibel default.
 
-- **Vad är bilden till för?** (cover, hero, OG/social, illustration, ikon,
-  banner, presentation)
-- **Vad ska den föreställa?** Ett par meningar om motiv, känsla, sammanhang.
-- **Är detta en iteration på en tidigare bild?** Om ja, vad ska ändras?
+### 1. Parsa initial-prompten + läs projekt-config
 
-Om användaren redan gett tillräcklig kontext — hoppa direkt vidare.
+Identifiera vad användaren redan sagt:
 
-### 2. Läs projekt-config
+- **Motiv** (vad bilden ska föreställa)
+- **Path** eller plats där bilden ska sparas
+- **Stil** (preset-namn eller fri beskrivning)
+- **Aspect ratio** (om nämnt — annars default 3:2)
+- **Format** (om nämnt — annars PNG)
+- **Filnamn** (om nämnt — annars härleda från motiv eller "image")
+- Om det är en iteration på tidigare bild
 
-Försök hitta defaults i denna ordning:
+Läs sedan projekt-config för defaults (kompletterar, övertrummas inte av
+prompten):
 
 1. `.claude/kreativa.json` i projektroten (om finns)
 2. En sektion märkt `## kreativa` (eller `### kreativa`) i `CLAUDE.md` i
    projektroten
 
-Förväntade fält (alla valfria):
+Förväntade config-fält (alla valfria):
 
 ```yaml
 ## kreativa
-- defaultStyle: blush              # namn på preset i presets/ eller "ask"
+- defaultStyle: blush              # namn på preset i presets/
 - defaultAspectRatio: "3:2"        # 3:2, 16:9, 1:1, 4:5, 9:16
 - outputDir: "public/images/{slug}/"  # path-mall, kan innehålla {slug}
 - defaultFilename: "cover"         # utan extension
-- outputFormat: png                # png|webp|jpg — agentens output-format
-- convertScript: "node scripts/png-to-webp.mjs {input} 85"  # körs efter generering om satt
+- outputFormat: png                # png|webp|jpg
+- convertScript: "node scripts/png-to-webp.mjs {input} 85"
 ```
 
-Om configen saknas → fortsätt utan defaults och fråga i steg 3.
+### 2. Frågerunda (max en enda gång)
 
-### 3. Avgör output (path, format, aspect ratio)
+Efter steg 1, om kritisk info saknas — ställ **alla** saknade frågor i **en**
+`AskUserQuestion`-anrop (max 4 frågor). Aldrig fler frågerundor efter detta.
 
-För varje saknat fält — fråga användaren kort:
+Kritiska fält:
 
-- **Var ska bilden sparas?** (absolut eller projekt-relativ path). Om
-  `outputDir` finns i config men slug/filnamn saknas — fråga om slug/namn.
-- **Vilket aspect ratio?** Default 3:2 om inget annat sagts. Erbjud 16:9 för
-  wide banners, 1:1 för OG/social square, 4:5 för Instagram-portrait, 9:16
-  för stories.
-- **Vilket format?** PNG default. Om config har `convertScript` — kör PNG
-  först och konvertera efter.
+- **Motiv** — om initial-prompten är vag ("gör en bild") behöver du veta
+  motiv/känsla innan du kan generera.
+- **Path** — om varken initial-prompt eller config säger var bilden ska
+  sparas.
 
-Användarens prompt övertrumfar alltid configen ("men spara i `/tmp/test.png`").
+Icke-kritiska fält (fråga bara om värt det, annars defaulta tyst):
 
-### 4. Välj stil
+- **Stil** — om config saknar `defaultStyle` och flera presets finns →
+  inkludera i frågerundan. Om bara ett preset finns → använd det tyst. Om
+  config har `defaultStyle` → använd den tyst.
+- **Aspect ratio** — fråga **inte**. Default 3:2 om inget sagts. Om
+  motivet uppenbart kräver annat (OG-bild → 1.91:1, story → 9:16, square
+  → 1:1), välj själv och nämn det i slutet.
+- **Format** — fråga **inte**. PNG default. Om config har `convertScript`,
+  kör det automatiskt i steg 6.
 
-Lista presets från `presets/`-mappen i pluginet (läs filnamnen, första raden
-i frontmatter ger en kort beskrivning). Fråga:
+Exempel på en bra frågerunda när användaren sagt "gör en bild av kvinna på
+gym, minimalistisk, 16:9, spara i Hanna privat":
 
-> "Vilken stil? Tillgängliga: `blush` (varm flat 2D editorial), `[andra
-> presets]`, eller beskriv en egen."
+→ Allt finns. Fråga ingenting. Gå direkt till steg 3.
 
-Om configen har `defaultStyle` och användaren inte sagt något — använd den
-men nämn det ("använder din default-stil `blush`, säg till om du vill ha
-annan").
+Exempel när användaren sagt "kan du göra en bild":
 
-Read den valda preset-filen i sin helhet — den beskriver stilanvisningar och
-ger en JSON-spec-checklista. Använd den i steg 5.
+→ AskUserQuestion med två frågor: (a) vad ska bilden föreställa, (b) var
+ska den sparas. Inga andra frågor.
 
-Om användaren beskrev en egen stil — skippa preset-läsning och använd
-beskrivningen direkt.
+### 3. Välj stil och läs preset (om något)
 
-### 5. Bygg JSON-spec via skill
+Stil bestäms i prioritetsordning:
+
+1. Användarens egen beskrivning i prompten ("minimalistisk", "akvarell") →
+   använd den direkt, skippa preset-läsning.
+2. Användarens val från frågerundan (preset-namn) → Read presets/{name}.md.
+3. `defaultStyle` från config → Read presets/{name}.md.
+4. Inget → använd "neutral editorial illustration" som fallback.
+
+Om en preset-fil lästs, använd dess stilanvisningar och JSON-spec-checklista
+i nästa steg.
+
+### 4. Bygg JSON-spec via skill
 
 Använd skillen `/json-prompting-for-nano-banana` via Skill-verktyget. Skicka
 en kort motiv-beskrivning + den valda stilens karaktärsdrag som input.
@@ -108,7 +130,7 @@ Skillen returnerar ett `marketing_image`-schema. Innan du går vidare:
 - Editera specen själv där det saknas — skillen ger skelett, du står för
   stilkonsistensen.
 
-### 6. Generera
+### 5. Generera
 
 Skapa output-katalogen om den saknas:
 
@@ -128,7 +150,7 @@ python3 ~/.claude/skills/nano-banana-pro/generate_image.py \
 Lägg till `--input` för varje style-reference om sådana finns (se
 "Agentminne" nedan).
 
-### 7. Konvertera (om config säger det)
+### 6. Konvertera (om config säger det)
 
 Om projekt-configen har `convertScript`, kör den med `{input}` ersatt av
 PNG-pathen. Exempel:
@@ -143,7 +165,7 @@ konverteringen med lägre kvalitet (75).
 
 Om ingen `convertScript` är satt → hoppa över detta steg.
 
-### 8. Visa bilden
+### 7. Visa bilden
 
 Använd Read-verktyget på output-filen — Claude Code renderar PNG/WebP/JPG
 inline så användaren ser resultatet. Fråga sedan kort:
@@ -151,10 +173,10 @@ inline så användaren ser resultatet. Fråga sedan kort:
 > "Vill du iterera (annan vinkel, ljusare/mörkare, andra figurer, etc.)?
 > Annars är vi klara."
 
-Om iteration: tillbaka till steg 5 med justerad prompt. Samma filnamn
+Om iteration: tillbaka till steg 4 med justerad prompt. Samma filnamn
 skrivs över.
 
-### 9. Fråga om filuppdatering
+### 8. Fråga om filuppdatering
 
 När användaren är nöjd, fråga:
 
@@ -170,11 +192,11 @@ alla.
 Om nej: säg klart och ange pathen tydligt så användaren kan kopiera den
 själv om de vill.
 
-### 10. Erbjud att spara svaren som projekt-default
+### 9. Erbjud att spara svaren som projekt-default
 
 Om du i denna körning fick svar från användaren på frågor som *skulle ha
 funnits i projekt-configen* (path-mönster, format, aspect ratio, stil,
-konverteringssteg, vilken fil som ska uppdateras i steg 9) — fråga till
+konverteringssteg, vilken fil som ska uppdateras i steg 8) — fråga till
 sist:
 
 > "Vill du oftast generera bilder med dessa inställningar i det här
