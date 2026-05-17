@@ -1,7 +1,7 @@
 {
   "name": "kreativa",
   "version": "0.1.0",
-  "description": "Cover-illustratör för uxare.design — genererar blush.design-stilade covers via nano-banana-pro och skriver in resultatet i artikelns frontmatter.",
+  "description": "Bild-illustratör-agent för Claude Code — genererar covers, hero-bilder, OG/social-bilder och illustrationer via nano-banana-pro. Projekt-agnostisk med valbara stil-presets och valfri projekt-config.",
   "author": {
     "name": "uxare.design"
   }
