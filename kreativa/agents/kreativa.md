@@ -114,11 +114,16 @@ Stil bestäms i prioritetsordning:
 Om en preset-fil lästs, använd dess stilanvisningar och JSON-spec-checklista
 i nästa steg.
 
-### 4. Bygg JSON-spec via skill
+### 4. Bygg JSON-spec via skill — OBLIGATORISKT
 
-Använd skillen `/json-prompting-for-nano-banana` via Skill-verktyget. Skicka
-en kort motiv-beskrivning + den valda stilens karaktärsdrag som input.
-Exempel:
+Du **ska alltid** anropa skillen `/json-prompting-for-nano-banana` via
+Skill-verktyget innan du genererar bilden. Det här steget är inte valfritt
+— hoppa aldrig direkt till nano-banana-pro med en fritextprompt, oavsett
+hur enkelt motivet verkar. Strukturerad JSON-spec ger dramatiskt bättre
+och mer reproducerbar output.
+
+Skicka en kort motiv-beskrivning + den valda stilens karaktärsdrag som
+input till skillen. Exempel:
 
 > "marketing image: a stylized character at a curved desk, [STYLE FROM
 > PRESET], for a blog article about X, aspect 3:2"
@@ -129,6 +134,11 @@ Skillen returnerar ett `marketing_image`-schema. Innan du går vidare:
   (om en sådan finns).
 - Editera specen själv där det saknas — skillen ger skelett, du står för
   stilkonsistensen.
+
+Om skillen av någon anledning inte är tillgänglig — säg det explicit till
+användaren ("`/json-prompting-for-nano-banana` saknas, vill du att jag
+fortsätter ändå med en fritextprompt?") snarare än att tyst hoppa över
+steget.
 
 ### 5. Generera
 
