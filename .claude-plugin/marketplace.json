@@ -1,0 +1,13 @@
+{
+  "name": "uxare-plugins",
+  "owner": {
+    "name": "uxare.design"
+  },
+  "plugins": [
+    {
+      "name": "kreativa",
+      "source": "./kreativa",
+      "description": "Cover-illustratör för uxare.design — genererar blush.design-stilade covers via nano-banana-pro."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "kreativa",
+  "version": "0.1.0",
+  "description": "Cover-illustratör för uxare.design — genererar blush.design-stilade covers via nano-banana-pro och skriver in resultatet i artikelns frontmatter.",
+  "author": {
+    "name": "uxare.design"
+  }
+}
