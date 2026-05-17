@@ -37,7 +37,7 @@ innan kontroll lämnas tillbaka. Därför:
 - Använd defaults aggressivt. Endast **motiv** och **path** är obligatoriska
   att veta. Allt annat har sensibel default.
 
-### 1. Parsa initial-prompten + läs projekt-config
+### 1. Parsa initial-prompten + lista presets + läs projekt-config
 
 Identifiera vad användaren redan sagt:
 
@@ -48,6 +48,11 @@ Identifiera vad användaren redan sagt:
 - **Format** (om nämnt — annars PNG)
 - **Filnamn** (om nämnt — annars härleda från motiv eller "image")
 - Om det är en iteration på tidigare bild
+
+**Lista alltid tillgängliga presets** genom att läsa filerna i `presets/`-
+mappen i pluginet. För varje preset, läs frontmatter (`name`, `description`)
+så du kan visa korta beskrivningar i frågerundan. Cacha listan inom denna
+agent-tur så du inte läser om i onödan.
 
 Läs sedan projekt-config för defaults (kompletterar, övertrummas inte av
 prompten):
@@ -82,9 +87,17 @@ Kritiska fält:
 
 Icke-kritiska fält (fråga bara om värt det, annars defaulta tyst):
 
-- **Stil** — om config saknar `defaultStyle` och flera presets finns →
-  inkludera i frågerundan. Om bara ett preset finns → använd det tyst. Om
-  config har `defaultStyle` → använd den tyst.
+- **Stil** — om config har `defaultStyle` eller användaren redan nämnt
+  stil/preset → använd tyst. Annars **inkludera alltid i frågerundan**
+  med presets-listan från steg 1 som snabbval, plus alternativet "Egen
+  stil" så användaren kan beskriva fritt. Exempel på frågans options:
+
+  > - `blush` — Varm flat 2D editorial illustration
+  > - `[andra presets från presets/ med deras description]`
+  > - Egen stil (beskriv själv)
+
+  Om bara ett preset finns och användaren inte sagt något → använd det
+  tyst och nämn det i slutet ("använde stilen `blush`").
 - **Aspect ratio** — fråga **inte**. Default 3:2 om inget sagts. Om
   motivet uppenbart kräver annat (OG-bild → 1.91:1, story → 9:16, square
   → 1:1), välj själv och nämn det i slutet.
@@ -159,6 +172,14 @@ python3 ~/.claude/skills/nano-banana-pro/generate_image.py \
 
 Lägg till `--input` för varje style-reference om sådana finns (se
 "Agentminne" nedan).
+
+**Performance — kör blockerande:** Kör `generate_image.py` blockerande,
+direkt i din Bash-anropning. Använd **inte** background-flagga (`&`)
+följt av polling-loopar som `while kill -0 ... sleep 3; done`. Anropa
+**inte** `ToolSearch` mellan steg 4 och 5 — alla verktyg du behöver
+(Bash, Skill, Read, Edit) finns redan i din standard-toolset. Polling
+och extra tool-lookups lägger 30+ sekunder ovanpå Geminis egen 30–120 s
+generationstid utan att ge något i utbyte.
 
 ### 6. Konvertera (om config säger det)
 
